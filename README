@@ -1,0 +1,71 @@
+# Mini ICP-Brasil — Infraestrutura de Certificação Digital em Python (Windows)
+
+Este projeto implementa uma **mini infraestrutura de certificação digital** inspirada na ICP-Brasil, totalmente em **Python**, sem depender do OpenSSL. O sistema permite gerar CAs (Raiz e Intermediária), emitir certificados de usuários, assinar e verificar documentos, e testar a rejeição de certificados não confiáveis (FakeCA).
+
+**Funcionalidades**
+- Geração da Autoridade Certificadora Raiz (CA-Raiz)  
+- Geração da CA Intermediária assinada pela Raiz  
+- Emissão de certificados de usuários (João, Maria, etc.)  
+- Assinatura digital de arquivos com chave privada (RSA PKCS#1 v1.5 + SHA256)  
+- Verificação de assinatura e validação de cadeia de certificação (usando `certvalidator`)  
+- Teste de rejeição de certificados falsos (FakeCA/Atacante)
+
+**Pré-requisitos**
+- Windows 10/11 com Python 3.10+ instalado  
+- PowerShell ou CMD  
+- Permissão para criar arquivos locais
+
+**Instalação de dependências**
+```
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install cryptography certvalidator asn1crypto
+```
+
+## Como executar (passo a passo) 
+
+**1) Criar a estrutura de pastas (rodar uma vez)**
+
+cd C:\Users\<seu_usuario>\Documents\pki
+
+- mkdir -Force raiz-ca, raiz-ca\private, raiz-ca\certs, raiz-ca\crl
+- mkdir -Force ca-intermediaria, ca-intermediaria\private, ca-intermediaria\certs, ca-intermediaria\csr
+- mkdir -Force usuarios, usuarios\joao, usuarios\maria, usuarios\atacante
+- New-Item -Path .\ca_db.json -ItemType File -Force
+
+**2) Gerar CA Raiz**
+
+- .\.venv\Scripts\python.exe 1_generate_root.py
+
+**3) Gerar CA Intermediária (CSR + assinar com Raiz)**
+
+- .\.venv\Scripts\python.exe 2_generate_intermediate.py
+
+**4) Emitir certificados de usuários**
+
+- .\.venv\Scripts\python.exe 3_generate_user.py joao 12345678900 joao@example.com
+- .\.venv\Scripts\python.exe 3_generate_user.py maria 23456789011 maria@example.com
+
+**5) Preparar documento de teste**
+
+- Set-Content -Path .\documento.txt -Value 'Hello PKI' -NoNewline -Encoding ascii
+
+**6) Assinar documento com João**
+
+- .\.venv\Scripts\python.exe 4_sign_file.py .\documento.txt .\usuarios\joao\joao.key.pem .\documento_joao.sig
+
+**7) Verificar assinatura e validar cadeia (válido)**
+
+- .\.venv\Scripts\python.exe 5_verify_signature_and_chain.py .\documento.txt .\documento_joao.sig .\usuarios\joao\joao.crt.pem .\ca-intermediaria\certs\chain.pem
+
+**8) Gerar FakeCA e atacante (teste de rejeição)**
+
+- .\.venv\Scripts\python.exe 6_generate_fakeca_and_attacker.py
+
+**9) Assinar com o atacante**
+
+- .\.venv\Scripts\python.exe 4_sign_file.py .\documento.txt .\usuarios\atacante\atacante.key.pem .\documento_atacante.sig
+
+**10) Verificar assinatura do atacante usando a cadeia legítima (deve falhar)**
+
+- .\.venv\Scripts\python.exe 5_verify_signature_and_chain.py .\documento.txt .\documento_atacante.sig .\usuarios\atacante\atacante.crt.pem .\ca-intermediaria\certs\chain.pem
